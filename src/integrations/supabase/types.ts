@@ -24,6 +24,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           channel: string
           created_at?: string
@@ -59,15 +60,16 @@ export type Database = {
           latitude: number
           longitude: number
           updated_at: string
-          zones: Json
+          zones: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           area_label?: string | null
           cell_key: string
           latitude: number
           longitude: number
           updated_at?: string
-          zones: Json
+          zones: NonNullable<Json>
         }
         Update: {
           area_label?: string | null
@@ -75,7 +77,7 @@ export type Database = {
           latitude?: number
           longitude?: number
           updated_at?: string
-          zones?: Json
+          zones?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -90,6 +92,7 @@ export type Database = {
           relationship: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
@@ -124,6 +127,7 @@ export type Database = {
           name: string
           phone: string | null
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           city?: string | null
@@ -162,6 +166,7 @@ export type Database = {
           type: Database["public"]["Enums"]["incident_type"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           created_at?: string
@@ -200,6 +205,7 @@ export type Database = {
           longitude: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           accuracy?: number | null
           created_at?: string
@@ -239,6 +245,7 @@ export type Database = {
           name: string
           phone: string | null
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           city?: string | null
@@ -272,6 +279,7 @@ export type Database = {
           preferred_language: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           blood_group?: string | null
           created_at?: string
@@ -301,6 +309,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -333,6 +342,7 @@ export type Database = {
           volunteer_latitude: number | null
           volunteer_longitude: number | null
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string | null
           accepted_volunteer_id?: string | null
@@ -385,6 +395,7 @@ export type Database = {
           response: string
           volunteer_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -420,6 +431,7 @@ export type Database = {
           user_id: string
           verified: boolean
         }
+        ComputedFields: never
         Insert: {
           available?: boolean
           created_at?: string
@@ -473,7 +485,7 @@ export type Database = {
         Returns: number
       }
       open_requests_near_me: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           created_at: string
           distance_km: number
