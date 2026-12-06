@@ -427,6 +427,7 @@ export type Database = {
           display_name: string
           latitude: number | null
           longitude: number | null
+          sms_alerts_enabled: boolean
           updated_at: string
           user_id: string
           verified: boolean
@@ -438,6 +439,7 @@ export type Database = {
           display_name: string
           latitude?: number | null
           longitude?: number | null
+          sms_alerts_enabled?: boolean
           updated_at?: string
           user_id: string
           verified?: boolean
@@ -448,6 +450,7 @@ export type Database = {
           display_name?: string
           latitude?: number | null
           longitude?: number | null
+          sms_alerts_enabled?: boolean
           updated_at?: string
           user_id?: string
           verified?: boolean

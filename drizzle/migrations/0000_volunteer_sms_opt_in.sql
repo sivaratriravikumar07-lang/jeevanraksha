@@ -1,0 +1,1 @@
+ALTER TABLE public.volunteers ADD COLUMN IF NOT EXISTS sms_alerts_enabled boolean NOT NULL DEFAULT false;
