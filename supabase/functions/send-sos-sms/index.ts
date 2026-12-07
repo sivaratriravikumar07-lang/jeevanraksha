@@ -19,6 +19,57 @@ const toMsisdn = (raw: string): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
+const kmBetween = (aLat: number, aLng: number, bLat: number, bLng: number) => {
+  const r = (d: number) => (d * Math.PI) / 180;
+  const h = Math.sin(r(bLat - aLat) / 2) ** 2 + Math.cos(r(aLat)) * Math.cos(r(bLat)) * Math.sin(r(bLng - aLng) / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(h));
+};
+
+const VOLUNTEER_RADIUS_KM = 3;
+
+// deno-lint-ignore no-explicit-any
+async function alertVolunteers(admin: any, o: { incidentId: string; userId: string; lat: number; lng: number; LOVABLE_API_KEY: string; GATEWAYAPI_API_KEY: string }) {
+  const { data: inc } = await admin.from('incidents').select('id').eq('id', o.incidentId).eq('user_id', o.userId).eq('status', 'active').maybeSingle();
+  if (!inc) return 0;
+  const { data: already } = await admin.from('alerts').select('id').eq('incident_id', o.incidentId).eq('channel', 'volunteer_sms').limit(1);
+  if (already?.length) return 0;
+
+  const since = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+  const { data: vols } = await admin.from('volunteers')
+    .select('user_id, latitude, longitude')
+    .eq('available', true).eq('sms_alerts_enabled', true)
+    .neq('user_id', o.userId).not('latitude', 'is', null).gt('updated_at', since);
+  const near = (vols ?? [])
+    .map((v: { user_id: string; latitude: number; longitude: number }) => ({ ...v, km: kmBetween(o.lat, o.lng, v.latitude, v.longitude) }))
+    .filter((v: { km: number }) => v.km <= VOLUNTEER_RADIUS_KM)
+    .slice(0, 20);
+  if (!near.length) return 0;
+
+  const { data: profs } = await admin.from('profiles').select('id, phone').in('id', near.map((v: { user_id: string }) => v.user_id));
+  const phoneOf = new Map((profs ?? []).map((p: { id: string; phone: string | null }) => [p.id, p.phone]));
+  let ok = 0;
+  const rows: Record<string, string>[] = [];
+  for (const v of near) {
+    const phone = phoneOf.get(v.user_id) as string | null;
+    const msisdn = phone ? toMsisdn(phone) : null;
+    if (!msisdn) continue;
+    const res = await fetch(`${GATEWAY_URL}/mobile/single`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${o.LOVABLE_API_KEY}`, 'X-Connection-Api-Key': o.GATEWAYAPI_API_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sender: 'JeevanRak',
+        recipient: msisdn,
+        message: `Jeevan Raksha VOLUNTEER ALERT\nSomeone ${v.km.toFixed(1)} km from you pressed SOS.\nOpen the Jeevan Raksha app > Volunteer to accept. Exact location is shown after you accept.\nPolice: 100`,
+        reference: `vol-${o.incidentId}`,
+      }),
+    });
+    if (res.ok) ok++; else console.error(`Volunteer SMS failed [${res.status}]: ${await res.text()}`);
+    rows.push({ incident_id: o.incidentId, user_id: o.userId, channel: 'volunteer_sms', recipient: 'volunteer', status: res.ok ? 'sent' : 'failed' });
+  }
+  if (rows.length) await admin.from('alerts').insert(rows);
+  return ok;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
@@ -119,7 +170,17 @@ Deno.serve(async (req) => {
     }
 
     const sent = results.filter((r) => r.ok).length;
-    return json({ configured: true, sent, failed: results.length - sent, results, message });
+
+    // Nearby volunteers who opted in to SMS: only distance is shared — never the exact location.
+    let volunteersSent = 0;
+    if (incidentId && lat != null && lng != null) {
+      try {
+        volunteersSent = await alertVolunteers(admin, { incidentId, userId, lat, lng, LOVABLE_API_KEY, GATEWAYAPI_API_KEY });
+      } catch (e) {
+        console.error('volunteer sms error', e);
+      }
+    }
+    return json({ configured: true, sent, failed: results.length - sent, volunteersSent, results, message });
   } catch (e) {
     console.error('send-sos-sms error', e);
     return json({ error: (e as Error).message }, 500);

@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { vibrate } from "@/lib/emergency";
 
 const db = supabase as any;
-interface Vol { display_name: string; verified: boolean; available: boolean }
+interface Vol { display_name: string; verified: boolean; available: boolean; sms_alerts_enabled: boolean }
 interface Open { id: string; distance_km: number; created_at: string }
 interface Assigned { id: string; status: string; latitude: number; longitude: number }
 
@@ -33,7 +33,7 @@ const Volunteer = () => {
 
   const loadVol = useCallback(async () => {
     if (!user) return;
-    const { data } = await db.from("volunteers").select("display_name, verified, available").eq("user_id", user.id).maybeSingle();
+    const { data } = await db.from("volunteers").select("display_name, verified, available, sms_alerts_enabled").eq("user_id", user.id).maybeSingle();
     setVol(data);
   }, [user]);
 
@@ -96,6 +96,14 @@ const Volunteer = () => {
     setVol((p) => (p ? { ...p, available: v } : p));
   };
 
+  const toggleSms = async (v: boolean) => {
+    if (!user) return;
+    const { error } = await db.from("volunteers").update({ sms_alerts_enabled: v }).eq("user_id", user.id);
+    if (error) return toast.error("Could not update SMS alerts");
+    setVol((p) => (p ? { ...p, sms_alerts_enabled: v } : p));
+    toast.success(v ? "SMS alerts on — add your phone in Profile" : "SMS alerts off");
+  };
+
   const respond = async (id: string, accept: boolean) => {
     const { data, error } = await db.rpc("respond_volunteer_request", { _request_id: id, _accept: accept });
     if (error) return toast.error(error.message);
@@ -144,6 +152,16 @@ const Volunteer = () => {
               <div className="text-xs text-muted-foreground">{vol.available ? "Available — receiving nearby SOS" : "Unavailable"}</div>
             </div>
             <Switch checked={vol.available} onCheckedChange={toggle} />
+          </div>
+        )}
+
+        {vol && (
+          <div className="bg-card border border-border rounded-2xl p-5 shadow-card flex items-center justify-between gap-3">
+            <div>
+              <div className="font-semibold text-sm">SMS alerts for nearby SOS</div>
+              <div className="text-xs text-muted-foreground">Get a text to your Profile phone when someone within 3 km presses SOS. Only distance is sent, never the exact location.</div>
+            </div>
+            <Switch checked={vol.sms_alerts_enabled} onCheckedChange={toggleSms} />
           </div>
         )}
 
